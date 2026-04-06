@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { CrosswordPuzzle, CrosswordWord } from '../types';
 import { cn } from '../lib/utils';
 import { motion, AnimatePresence } from 'motion/react';
-import { Lightbulb, Info, CheckCircle2, Trophy, BookOpen, ChevronDown, ChevronUp, X, Scroll, Sparkles, Eye, Unlock, GraduationCap, MapPin, Clock } from 'lucide-react';
+import { Lightbulb, Info, CheckCircle2, Trophy, BookOpen, ChevronDown, ChevronUp, X, Scroll, Sparkles, Eye, Unlock, GraduationCap, MapPin, Clock, ArrowRight, ArrowDown } from 'lucide-react';
 import { getHistoryHint, getDetailedInfo } from '../services/gemini';
 import { marked } from 'marked';
 import Swal from 'sweetalert2';
@@ -282,11 +282,139 @@ export default function CrosswordGrid({ puzzle, apiKey, modelId, onComplete }: C
 
   const getWordNumber = (r: number, c: number) => {
     const acrossWords = puzzle.words.filter(w => w.orientation === 'across');
-    const word = acrossWords.find(w => w.row === r && w.col === c);
-    if (word) {
-      return acrossWords.indexOf(word) + 1;
+    const downWords = puzzle.words.filter(w => w.orientation === 'down');
+    const acrossWord = acrossWords.find(w => w.row === r && w.col === c);
+    if (acrossWord) {
+      return acrossWords.indexOf(acrossWord) + 1;
+    }
+    const downWord = downWords.find(w => w.row === r && w.col === c);
+    if (downWord) {
+      return downWords.indexOf(downWord) + 1;
     }
     return null;
+  };
+
+  // Sub-component for review modal word cards
+  const ReviewWordCard = ({ word: w, idx, label }: { word: CrosswordWord, idx: number, label: string }) => {
+    const isSolved = correctWords.includes(w.id);
+    const isRevealed = revealedWords.includes(w.id);
+    const hasAnswer = isSolved || isRevealed;
+    const explanation = getExplanationForWord(w);
+    const isLoadingThis = loadingExplanationId === w.id;
+
+    return (
+      <motion.div
+        key={w.id}
+        initial={{ opacity: 0, x: -20 }}
+        animate={{ opacity: 1, x: 0 }}
+        transition={{ delay: idx * 0.08 }}
+        className={cn(
+          "rounded-2xl border overflow-hidden transition-all",
+          isSolved 
+            ? "border-emerald-200 bg-gradient-to-br from-emerald-50/80 to-teal-50/80"
+            : isRevealed
+            ? "border-amber-200 bg-gradient-to-br from-amber-50/80 to-orange-50/80"
+            : "border-slate-200 bg-slate-50/80"
+        )}
+      >
+        {/* Word header */}
+        <div className="px-5 py-4 flex items-start gap-4">
+          <div className={cn(
+            "w-8 h-8 rounded-lg flex items-center justify-center shrink-0 text-sm font-black",
+            isSolved 
+              ? "bg-emerald-500 text-white"
+              : isRevealed
+              ? "bg-amber-500 text-white"
+              : "bg-slate-200 text-slate-400"
+          )}>
+            {label}
+          </div>
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className={cn(
+                "text-base font-bold tracking-widest px-3 py-0.5 rounded-md",
+                isSolved 
+                  ? "bg-emerald-100 text-emerald-700"
+                  : isRevealed
+                  ? "bg-amber-100 text-amber-700"
+                  : "bg-slate-200 text-slate-400"
+              )}>
+                {hasAnswer ? w.answer : '? '.repeat(w.answer.length).trim()}
+              </span>
+              {isSolved && (
+                <CheckCircle2 className="w-5 h-5 text-emerald-500" />
+              )}
+              {isRevealed && !isSolved && (
+                <span className="text-[10px] font-medium text-amber-500 bg-amber-100 px-2 py-0.5 rounded-full">Đã mở</span>
+              )}
+            </div>
+            <p className="text-sm text-slate-600 mt-1.5">
+              <span className="font-medium text-slate-400">Gợi ý:</span> {w.clue}
+            </p>
+            <p className="text-[10px] text-slate-400 uppercase mt-1">
+              {w.orientation === 'across' ? 'Ngang' : 'Dọc'} • {w.answer.length} chữ cái
+            </p>
+          </div>
+        </div>
+
+        {/* Explanation section */}
+        {hasAnswer && (
+          <div className="px-5 pb-4">
+            <div className={cn(
+              "rounded-xl p-4 border shadow-sm",
+              isSolved 
+                ? "bg-white/90 border-emerald-100/80" 
+                : "bg-white/90 border-amber-100/80"
+            )}>
+              <div className="flex items-center gap-1.5 mb-3">
+                <div className="w-5 h-5 rounded-md bg-amber-100 flex items-center justify-center">
+                  <Sparkles className="w-3 h-3 text-amber-600" />
+                </div>
+                <span className="text-[11px] font-bold text-amber-600 uppercase tracking-wider">
+                  Giải thích chi tiết
+                </span>
+              </div>
+              {isLoadingThis ? (
+                <div className="flex items-center gap-3 py-4">
+                  <div className="w-5 h-5 border-2 border-emerald-300 border-t-emerald-600 rounded-full animate-spin" />
+                  <span className="text-sm text-slate-400">Đang tải giải thích từ AI...</span>
+                </div>
+              ) : explanation ? (
+                <div 
+                  className="text-sm text-slate-700 leading-relaxed prose prose-sm prose-slate max-w-none prose-headings:text-emerald-800 prose-strong:text-slate-800"
+                  dangerouslySetInnerHTML={{ __html: marked.parse(explanation) as string }}
+                />
+              ) : (
+                <p className="text-sm text-slate-400 italic py-2">
+                  Thêm API Key trong cài đặt để nhận giải thích chi tiết từ AI.
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Locked state for unsolved - with reveal button */}
+        {!hasAnswer && (
+          <div className="px-5 pb-4">
+            <div className="bg-slate-100/80 rounded-xl p-4 text-center border border-dashed border-slate-200">
+              {gameCompleted ? (
+                <button
+                  onClick={() => revealWord(w)}
+                  className="text-xs text-amber-600 font-medium flex items-center justify-center gap-1.5 hover:text-amber-700 transition-colors mx-auto"
+                >
+                  <Eye className="w-3.5 h-3.5" />
+                  Nhấn để xem đáp án & giải thích
+                </button>
+              ) : (
+                <p className="text-xs text-slate-400 italic flex items-center justify-center gap-1.5">
+                  🔒 Giải đúng để mở giải thích
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+      </motion.div>
+    );
   };
 
   return (
@@ -365,6 +493,14 @@ export default function CrosswordGrid({ puzzle, apiKey, modelId, onComplete }: C
               Danh sách gợi ý
             </h3>
             <div className="space-y-3 max-h-[500px] overflow-y-auto pr-2 custom-scrollbar">
+              {/* Section header: Across */}
+              {puzzle.words.some(w => w.orientation === 'across') && (
+                <div className="flex items-center gap-2 pt-1 pb-1">
+                  <ArrowRight className="w-4 h-4 text-blue-500" />
+                  <span className="text-xs font-bold text-blue-600 uppercase tracking-wider">Hàng ngang</span>
+                  <div className="flex-1 h-px bg-blue-100" />
+                </div>
+              )}
               {puzzle.words
                 .filter(w => w.orientation === 'across')
                 .map((w, idx) => {
@@ -405,6 +541,155 @@ export default function CrosswordGrid({ puzzle, apiKey, modelId, onComplete }: C
                             </p>
                             <p className="text-[10px] text-slate-400 uppercase mt-1">
                               {w.orientation === 'across' ? 'Ngang' : 'Dọc'} • {w.answer.length} chữ cái
+                            </p>
+                            {/* Show the answer after solving or revealing */}
+                            {hasAnswer && (
+                              <motion.div
+                                initial={{ opacity: 0, y: -5 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                className="mt-1.5 flex items-center gap-1.5"
+                              >
+                                <span className={cn(
+                                  "text-xs font-bold px-2 py-0.5 rounded-md tracking-widest",
+                                  isSolved ? "text-emerald-600 bg-emerald-100" : "text-amber-600 bg-amber-100"
+                                )}>
+                                  {w.answer}
+                                </span>
+                                {isRevealed && !isSolved && (
+                                  <span className="text-[9px] text-amber-500 font-medium">Đã mở đáp án</span>
+                                )}
+                              </motion.div>
+                            )}
+                          </div>
+                          {hasAnswer ? (
+                            <button
+                              onClick={() => toggleExplanation(w.id)}
+                              className={cn(
+                                "flex items-center gap-1 p-1 rounded-lg transition-colors shrink-0",
+                                isSolved ? "hover:bg-emerald-100 text-emerald-500" : "hover:bg-amber-100 text-amber-500"
+                              )}
+                              title="Xem giải thích"
+                            >
+                              <BookOpen className="w-4 h-4" />
+                              {isExpanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+                            </button>
+                          ) : (
+                            <div className="flex items-center gap-1">
+                              {gameCompleted && (
+                                <button 
+                                  onClick={() => revealWord(w)}
+                                  className="p-1 hover:bg-amber-100 rounded text-amber-500 transition-colors"
+                                  title="Xem đáp án & giải thích"
+                                >
+                                  <Eye className="w-4 h-4" />
+                                </button>
+                              )}
+                              <button 
+                                onClick={() => handleGetHint(w)}
+                                disabled={loadingHint}
+                                className="p-1 hover:bg-blue-100 rounded text-blue-500 transition-colors"
+                                title="Gợi ý AI"
+                              >
+                                <Lightbulb className={cn("w-4 h-4", loadingHint && "animate-pulse")} />
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Expandable explanation */}
+                      <AnimatePresence>
+                        {hasAnswer && isExpanded && (
+                          <motion.div
+                            initial={{ height: 0, opacity: 0 }}
+                            animate={{ height: 'auto', opacity: 1 }}
+                            exit={{ height: 0, opacity: 0 }}
+                            transition={{ duration: 0.3, ease: 'easeInOut' }}
+                            className="overflow-hidden"
+                          >
+                            <div className="px-3 pb-3 pt-0">
+                              <div className={cn(
+                                "rounded-lg p-3 border",
+                                isSolved ? "bg-white/80 border-emerald-100" : "bg-white/80 border-amber-100"
+                              )}>
+                                <div className="flex items-center gap-1.5 mb-2">
+                                  <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                                  <span className="text-[10px] font-bold text-amber-600 uppercase tracking-wider">
+                                    Giải thích lịch sử
+                                  </span>
+                                </div>
+                                {isLoadingThis ? (
+                                  <div className="flex items-center gap-2 py-2">
+                                    <div className="w-4 h-4 border-2 border-emerald-300 border-t-emerald-600 rounded-full animate-spin" />
+                                    <span className="text-xs text-slate-400">Đang tải giải thích...</span>
+                                  </div>
+                                ) : explanation ? (
+                                  <div 
+                                    className="text-sm text-slate-700 leading-relaxed prose prose-sm prose-slate max-w-none"
+                                    dangerouslySetInnerHTML={{ __html: marked.parse(explanation) as string }}
+                                  />
+                                ) : (
+                                  <p className="text-sm text-slate-500 italic">
+                                    Chưa có giải thích. Thêm API Key để nhận giải thích từ AI.
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+                    </div>
+                  );
+                })}
+
+              {/* Section header: Down */}
+              {puzzle.words.some(w => w.orientation === 'down') && (
+                <div className="flex items-center gap-2 pt-3 pb-1">
+                  <ArrowDown className="w-4 h-4 text-purple-500" />
+                  <span className="text-xs font-bold text-purple-600 uppercase tracking-wider">Hàng dọc</span>
+                  <div className="flex-1 h-px bg-purple-100" />
+                </div>
+              )}
+              {puzzle.words
+                .filter(w => w.orientation === 'down')
+                .map((w, idx) => {
+                  const isSolved = correctWords.includes(w.id);
+                  const isRevealed = revealedWords.includes(w.id);
+                  const hasAnswer = isSolved || isRevealed;
+                  const isExpanded = expandedExplanations.includes(w.id);
+                  const explanation = getExplanationForWord(w);
+                  const isLoadingThis = loadingExplanationId === w.id;
+
+                  return (
+                    <div 
+                      key={w.id} 
+                      className={cn(
+                        "rounded-xl border transition-all duration-300 overflow-hidden",
+                        isSolved 
+                          ? "bg-gradient-to-br from-emerald-50 to-teal-50 border-emerald-200 shadow-sm"
+                          : isRevealed
+                          ? "bg-gradient-to-br from-amber-50 to-orange-50 border-amber-200 shadow-sm"
+                          : "bg-slate-50 border-slate-200"
+                      )}
+                    >
+                      {/* Clue header */}
+                      <div className="p-3">
+                        <div className="flex justify-between items-start gap-2">
+                          <span className={cn(
+                            "font-bold text-sm shrink-0",
+                            isSolved ? "text-emerald-500" : isRevealed ? "text-amber-500" : "text-purple-400"
+                          )}>
+                            ↓{idx + 1}
+                          </span>
+                          <div className="flex-1">
+                            <p className={cn(
+                              "text-sm font-medium",
+                              isSolved ? "text-emerald-800" : isRevealed ? "text-amber-800" : "text-slate-700"
+                            )}>
+                              {w.clue}
+                            </p>
+                            <p className="text-[10px] text-slate-400 uppercase mt-1">
+                              Dọc • {w.answer.length} chữ cái
                             </p>
                             {/* Show the answer after solving or revealing */}
                             {hasAnswer && (
@@ -645,126 +930,33 @@ export default function CrosswordGrid({ puzzle, apiKey, modelId, onComplete }: C
                   </div>
                 </div>
 
+                {/* Section: Across words */}
+                {puzzle.words.some(w => w.orientation === 'across') && (
+                  <div className="flex items-center gap-2 pt-1 pb-1">
+                    <ArrowRight className="w-4 h-4 text-blue-500" />
+                    <span className="text-sm font-bold text-blue-600 uppercase tracking-wider">Hàng ngang</span>
+                    <div className="flex-1 h-px bg-blue-100" />
+                  </div>
+                )}
                 {puzzle.words
                   .filter(w => w.orientation === 'across')
-                  .map((w, idx) => {
-                    const isSolved = correctWords.includes(w.id);
-                    const isRevealed = revealedWords.includes(w.id);
-                    const hasAnswer = isSolved || isRevealed;
-                    const explanation = getExplanationForWord(w);
-                    const isLoadingThis = loadingExplanationId === w.id;
+                  .map((w, idx) => (
+                    <ReviewWordCard key={w.id} word={w} idx={idx} label={`${idx + 1}`} />
+                  ))}
 
-                    return (
-                      <motion.div
-                        key={w.id}
-                        initial={{ opacity: 0, x: -20 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        transition={{ delay: idx * 0.08 }}
-                        className={cn(
-                          "rounded-2xl border overflow-hidden transition-all",
-                          isSolved 
-                            ? "border-emerald-200 bg-gradient-to-br from-emerald-50/80 to-teal-50/80"
-                            : isRevealed
-                            ? "border-amber-200 bg-gradient-to-br from-amber-50/80 to-orange-50/80"
-                            : "border-slate-200 bg-slate-50/80"
-                        )}
-                      >
-                        {/* Word header */}
-                        <div className="px-5 py-4 flex items-start gap-4">
-                          <div className={cn(
-                            "w-8 h-8 rounded-lg flex items-center justify-center shrink-0 text-sm font-black",
-                            isSolved 
-                              ? "bg-emerald-500 text-white"
-                              : isRevealed
-                              ? "bg-amber-500 text-white"
-                              : "bg-slate-200 text-slate-400"
-                          )}>
-                            {idx + 1}
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <span className={cn(
-                                "text-base font-bold tracking-widest px-3 py-0.5 rounded-md",
-                                isSolved 
-                                  ? "bg-emerald-100 text-emerald-700"
-                                  : isRevealed
-                                  ? "bg-amber-100 text-amber-700"
-                                  : "bg-slate-200 text-slate-400"
-                              )}>
-                                {hasAnswer ? w.answer : '? '.repeat(w.answer.length).trim()}
-                              </span>
-                              {isSolved && (
-                                <CheckCircle2 className="w-5 h-5 text-emerald-500" />
-                              )}
-                              {isRevealed && !isSolved && (
-                                <span className="text-[10px] font-medium text-amber-500 bg-amber-100 px-2 py-0.5 rounded-full">Đã mở</span>
-                              )}
-                            </div>
-                            <p className="text-sm text-slate-600 mt-1.5">
-                              <span className="font-medium text-slate-400">Gợi ý:</span> {w.clue}
-                            </p>
-                          </div>
-                        </div>
-
-                        {/* Explanation section */}
-                        {hasAnswer && (
-                          <div className="px-5 pb-4">
-                            <div className={cn(
-                              "rounded-xl p-4 border shadow-sm",
-                              isSolved 
-                                ? "bg-white/90 border-emerald-100/80" 
-                                : "bg-white/90 border-amber-100/80"
-                            )}>
-                              <div className="flex items-center gap-1.5 mb-3">
-                                <div className="w-5 h-5 rounded-md bg-amber-100 flex items-center justify-center">
-                                  <Sparkles className="w-3 h-3 text-amber-600" />
-                                </div>
-                                <span className="text-[11px] font-bold text-amber-600 uppercase tracking-wider">
-                                  Giải thích chi tiết
-                                </span>
-                              </div>
-                              {isLoadingThis ? (
-                                <div className="flex items-center gap-3 py-4">
-                                  <div className="w-5 h-5 border-2 border-emerald-300 border-t-emerald-600 rounded-full animate-spin" />
-                                  <span className="text-sm text-slate-400">Đang tải giải thích từ AI...</span>
-                                </div>
-                              ) : explanation ? (
-                                <div 
-                                  className="text-sm text-slate-700 leading-relaxed prose prose-sm prose-slate max-w-none prose-headings:text-emerald-800 prose-strong:text-slate-800"
-                                  dangerouslySetInnerHTML={{ __html: marked.parse(explanation) as string }}
-                                />
-                              ) : (
-                                <p className="text-sm text-slate-400 italic py-2">
-                                  Thêm API Key trong cài đặt để nhận giải thích chi tiết từ AI.
-                                </p>
-                              )}
-                            </div>
-                          </div>
-                        )}
-
-                        {/* Locked state for unsolved - with reveal button */}
-                        {!hasAnswer && (
-                          <div className="px-5 pb-4">
-                            <div className="bg-slate-100/80 rounded-xl p-4 text-center border border-dashed border-slate-200">
-                              {gameCompleted ? (
-                                <button
-                                  onClick={() => revealWord(w)}
-                                  className="text-xs text-amber-600 font-medium flex items-center justify-center gap-1.5 hover:text-amber-700 transition-colors mx-auto"
-                                >
-                                  <Eye className="w-3.5 h-3.5" />
-                                  Nhấn để xem đáp án & giải thích
-                                </button>
-                              ) : (
-                                <p className="text-xs text-slate-400 italic flex items-center justify-center gap-1.5">
-                                  🔒 Giải đúng để mở giải thích
-                                </p>
-                              )}
-                            </div>
-                          </div>
-                        )}
-                      </motion.div>
-                    );
-                  })}
+                {/* Section: Down words */}
+                {puzzle.words.some(w => w.orientation === 'down') && (
+                  <div className="flex items-center gap-2 pt-3 pb-1">
+                    <ArrowDown className="w-4 h-4 text-purple-500" />
+                    <span className="text-sm font-bold text-purple-600 uppercase tracking-wider">Hàng dọc</span>
+                    <div className="flex-1 h-px bg-purple-100" />
+                  </div>
+                )}
+                {puzzle.words
+                  .filter(w => w.orientation === 'down')
+                  .map((w, idx) => (
+                    <ReviewWordCard key={w.id} word={w} idx={idx} label={`↓${idx + 1}`} />
+                  ))}
 
                 {/* Motivational footer */}
                 {correctWords.length === puzzle.words.length && (

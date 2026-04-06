@@ -1,0 +1,76 @@
+@import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif;
+  --color-primary: #4A90E2;
+  --color-secondary: #FF9500;
+}
+
+@layer base {
+  body {
+    @apply bg-slate-50 text-slate-900 font-sans;
+  }
+}
+
+.glass-card {
+  @apply bg-white/80 backdrop-blur-md border border-white/20 shadow-lg;
+}
+
+.gradient-text {
+  @apply bg-linear-to-r from-[#4A90E2] to-[#FF9500] bg-clip-text text-transparent;
+}
+
+.gradient-bg {
+  @apply bg-linear-to-r from-[#4A90E2] to-[#FF9500];
+}
+
+/* Crossword specific styles */
+.crossword-cell {
+  @apply w-10 h-10 sm:w-12 sm:h-12 border border-slate-300 flex items-center justify-center relative text-xl font-bold uppercase transition-all duration-200;
+}
+
+.crossword-cell.active {
+  @apply bg-blue-50 border-blue-400 ring-2 ring-blue-400 z-10;
+}
+
+.crossword-cell.correct {
+  @apply bg-emerald-50 text-emerald-600 border-emerald-200;
+}
+
+.crossword-cell.empty {
+  @apply bg-transparent border-transparent shadow-none;
+}
+
+.crossword-cell.down-word {
+  @apply bg-orange-100/50;
+}
+
+.crossword-number {
+  @apply absolute top-1/2 -translate-y-1/2 -left-6 w-5 text-right text-[11px] text-slate-400 font-bold;
+}
+
+/* Custom scrollbar */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 4px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  @apply bg-transparent;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  @apply bg-slate-200 rounded-full;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  @apply bg-slate-300;
+}
+
+/* Prose inside explanation blocks */
+.prose-sm p {
+  @apply mb-2 last:mb-0;
+}
+.prose-sm ul {
+  @apply pl-4 list-disc space-y-1 mb-2;
+}
+.prose-sm strong {
+  @apply font-bold;
+}
